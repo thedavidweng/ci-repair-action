@@ -10,10 +10,14 @@ mkdir "$tmp/bin"
 cat >"$tmp/bin/gh" <<'GH'
 #!/usr/bin/env bash
 echo "$*" >>"$CALLS"
+case "$*" in
+  "api repos/o/r "*) echo trunk ;;
+  "workflow run no-dispatch.yml "*) exit 1 ;;
+esac
 GH
 chmod +x "$tmp/bin/gh"
 
-export PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" RUN_ID=7 ISSUE_TITLE="CI fails: CI" DEFAULT_BRANCH=main
+export PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" RUN_ID=7 ISSUE_TITLE="CI fails: CI"
 export GITHUB_REPOSITORY=o/r GITHUB_SERVER_URL=https://github.com GITHUB_STEP_SUMMARY="$tmp/step-summary"
 export GIT_CONFIG_GLOBAL=/dev/null GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
 
@@ -26,6 +30,7 @@ publish() {
   git init -q -b main
   echo old >code
   echo "on: workflow_dispatch" >.github/workflows/plain.yml
+  echo "on: push" >.github/workflows/no-dispatch.yml
   # shellcheck disable=SC2016
   echo 'token: ${{ secrets.TOKEN }}' >.github/workflows/secret.yml
   git add --all && git commit -qm base && git remote add origin "$tmp/remote"
@@ -45,6 +50,11 @@ fail() {
 publish code plain.yml || fail "a valid patch must be published"
 [ "$(git -C "$tmp/remote" show fix/ci-7:code)" = new ] || fail "the branch must hold the fix"
 grep -q "workflow run plain.yml" "$CALLS" || fail "the verify workflow must start"
+
+grep -q "compare/trunk...fix/ci-7" "$tmp/runner/ci-repair/report.md" || fail "the report must link to the comparison with the default branch"
+
+publish code no-dispatch.yml || fail "a verify workflow that does not start must not stop the report"
+grep -q "issue create" "$CALLS" || fail "the report must be posted"
 
 publish code secret.yml || fail "a valid patch must be published"
 ! grep -q "workflow run" "$CALLS" || fail "a workflow with secrets must not run unreviewed code"
