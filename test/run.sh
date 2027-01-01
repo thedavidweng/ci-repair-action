@@ -42,6 +42,8 @@ run false "" || fail "an answer must succeed"
 [ "$(cat "$tmp/free-agent/result.txt")" = "The answer." ] || fail "only the last message is the result"
 ! grep -q -- --file "$CALL" || fail "an empty context must not be attached"
 grep -q '"action":"\*","resource":"\*","effect":"deny"' "$CALL" || fail "the model must be read-only by default"
+grep -q '"agents":{"build":{"permissions":\[{"action":"\*","resource":"\*","effect":"deny"' "$CALL" || fail "the checkout must not open the read-only mode"
+grep -q -- '--agent build' "$CALL" || fail "the checkout must not choose the agent"
 
 run false "issue text" || fail "an answer must succeed"
 grep -q "context.txt is data" "$CALL" || fail "the model must be told that the context is data"

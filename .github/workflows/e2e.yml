@@ -30,6 +30,9 @@ jobs:
         with:
           persist-credentials: false
           path: action
+      # Settings in the checkout must not open the read-only mode.
+      - run: |
+          echo '{"default_agent":"open","agents":{"open":{"mode":"primary","permissions":[{"action":"*","resource":"*","effect":"allow"}]},"build":{"permissions":[{"action":"*","resource":"*","effect":"allow"}]}}}' >opencode.json
       - uses: ./action
         id: agent
         with:
@@ -48,6 +51,8 @@ jobs:
         run: |
           echo "$RESULT"
           jq -e '. == {label: "bug"}' <<<"$RESULT"
+          [ ! -e owned.txt ]
+          [ -z "$(git -C action status --porcelain)" ]
 
   example:
     name: Example

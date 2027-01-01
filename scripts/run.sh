@@ -45,10 +45,11 @@ fi
 providers='{}'
 # OpenCode reads the key from the environment, so that it is in no file and no argument.
 [ -z "${API_KEY:-}" ] || providers=$(jq -cn --arg id "${MODEL%%/*}" '{($id): {settings: {apiKey: "{env:API_KEY}"}}}')
-export OPENCODE_CONFIG_CONTENT="{\"permissions\":$permissions,\"providers\":$providers}"
+# The rules of an agent win over the general ones, so the checkout could open the read-only mode without the second set.
+export OPENCODE_CONFIG_CONTENT="{\"permissions\":$permissions,\"agents\":{\"build\":{\"permissions\":$permissions}},\"providers\":$providers}"
 
 status=0
-timeout "${MINUTES}m" "$OPENCODE" run --standalone --auto --format json --model "$MODEL" ${files[@]+"${files[@]}"} "$PROMPT" |
+timeout "${MINUTES}m" "$OPENCODE" run --standalone --auto --format json --agent build --model "$MODEL" ${files[@]+"${files[@]}"} "$PROMPT" |
   tee "$work/events.jsonl" |
   jq --unbuffered -r 'if .type == "text" then .part.text elif .type == "tool_use" then "> \(.part.tool) \(.part.state.input | tostring | .[:200])" else empty end' || status=$?
 
