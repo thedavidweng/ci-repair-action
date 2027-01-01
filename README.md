@@ -1,4 +1,4 @@
-# CI Repair
+# CI Repair Action
 
 [![CI](https://github.com/thedavidweng/ci-repair-action/actions/workflows/ci.yml/badge.svg)](https://github.com/thedavidweng/ci-repair-action/actions/workflows/ci.yml)
 [![End to end](https://github.com/thedavidweng/ci-repair-action/actions/workflows/e2e.yml/badge.svg)](https://github.com/thedavidweng/ci-repair-action/actions/workflows/e2e.yml)
@@ -34,7 +34,7 @@ jobs:
       verify-workflow: ci.yml
 ```
 
-It works best on runs of the default branch, such as a nightly run. A pull request from a fork has a read-only token, so the fix cannot be pushed.
+It is made for runs of the default branch, such as a nightly run. The fix branch starts at the newest commit there. If the patch conflicts with it, the report says where to get the patch. A pull request from a fork has a read-only token, so the fix cannot be pushed.
 
 If the repository has a `mise.toml` or `.tool-versions`, the tools in it are installed first.
 

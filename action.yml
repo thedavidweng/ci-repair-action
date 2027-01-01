@@ -1,5 +1,5 @@
-name: CI Repair
-description: A free OpenCode model reads the logs of a failed run, looks for the cause and tests a fix. The result is a patch for a person to review.
+name: CI Repair Action
+description: A free AI model finds the cause of a failed CI run and tests a fix. You review the patch. No API key.
 author: thedavidweng
 branding:
   icon: tool

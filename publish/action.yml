@@ -1,4 +1,4 @@
-name: CI Repair - publish
+name: CI Repair Action - publish
 description: Pushes the patch from CI Repair to a branch and reports it in an issue. It runs no code from the repository.
 author: thedavidweng
 
