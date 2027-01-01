@@ -5,6 +5,7 @@ set -euo pipefail
 
 out="$RUNNER_TEMP/ci-repair/out"
 result="No fix was found."
+base=$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)
 
 if [ -s "$out/fix.patch" ]; then
   if [ "$(git rev-parse HEAD)" != "$(cat "$out/base")" ]; then
@@ -26,12 +27,12 @@ if [ -s "$out/fix.patch" ]; then
     # The run executes code that nobody has reviewed, so it must not reach a secret.
     if grep -qE 'secrets|id-token: write' ".github/workflows/$VERIFY_WORKFLOW"; then
       checks="No checks ran on the branch, because $VERIFY_WORKFLOW uses secrets."
-    else
-      gh workflow run "$VERIFY_WORKFLOW" -R "$GITHUB_REPOSITORY" --ref "$branch"
+    elif gh workflow run "$VERIFY_WORKFLOW" -R "$GITHUB_REPOSITORY" --ref "$branch"; then
       checks="$VERIFY_WORKFLOW started on the branch."
+    else
+      checks="No checks ran on the branch, because $VERIFY_WORKFLOW did not start. It needs a \`workflow_dispatch\` trigger."
     fi
   fi
-  base=$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)
   result="Proposed fix: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$base...$branch?expand=1
 
 $checks Review the change before you open the pull request."
