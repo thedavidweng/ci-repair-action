@@ -7,20 +7,13 @@ out="$RUNNER_TEMP/ci-repair/out"
 result="No fix was found."
 base=$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)
 
-if [ -s "$out/fix.patch" ]; then
-  if [ "$(git rev-parse HEAD)" != "$(cat "$out/base")" ]; then
-    echo "::error::Check out the commit that the patch was made for."
-    exit 1
-  fi
-  git apply --index "$out/fix.patch"
+push_fix() {
   if [ -n "$(git diff --cached --name-only --no-renames -- .github)" ]; then
     echo "::error::The patch changes .github."
     exit 1
   fi
-  branch="fix/ci-$RUN_ID"
-  git switch --quiet --create "$branch"
-  git -c core.hooksPath=/dev/null -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit --quiet --message "fix: repair the failed CI run"
-  git -c core.hooksPath=/dev/null -c credential.helper='!gh auth git-credential' push --quiet origin "$branch"
+  "${git[@]}" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit --quiet --message "fix: repair the failed CI run"
+  "${git[@]}" push --quiet origin "$branch"
 
   checks="No checks ran on the branch."
   if [ -n "$VERIFY_WORKFLOW" ]; then
@@ -36,6 +29,23 @@ if [ -s "$out/fix.patch" ]; then
   result="Proposed fix: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$base...$branch?expand=1
 
 $checks Review the change before you open the pull request."
+}
+
+if [ -s "$out/fix.patch" ]; then
+  if [ "$(git rev-parse HEAD)" != "$(cat "$out/base")" ]; then
+    echo "::error::Check out the commit that the patch was made for."
+    exit 1
+  fi
+  branch="fix/ci-$RUN_ID"
+  git=(git -c core.hooksPath=/dev/null -c "credential.helper=!gh auth git-credential")
+  # GitHub refuses a push that brings older workflow files, so the branch starts at the newest commit.
+  "${git[@]}" fetch --quiet --depth 1 origin "refs/heads/$base"
+  git switch --quiet --create "$branch" FETCH_HEAD
+  if git apply --3way "$out/fix.patch"; then
+    push_fix
+  else
+    result="The model proposed a fix, but it conflicts with newer changes on \`$base\`. Get \`fix.patch\` from the \`ci-repair\` artifact of $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID."
+  fi
 fi
 
 {
