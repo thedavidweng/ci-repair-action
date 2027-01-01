@@ -28,12 +28,13 @@ runs:
   using: composite
   steps:
     # The reusable workflow checks this action out into the workspace. The model and the patch must not see it.
-    - name: Move the scripts out of the workspace
+    - name: Prepare
       shell: bash
       run: |
         mkdir -p "$RUNNER_TEMP/ci-repair/out"
         cp -R "$GITHUB_ACTION_PATH/scripts" "$RUNNER_TEMP/ci-repair/scripts"
         rm -rf "$GITHUB_WORKSPACE/.ci-repair-action"
+        bash "$RUNNER_TEMP/ci-repair/scripts/save.sh" start
 
     - name: Collect the failure
       shell: bash
@@ -52,15 +53,7 @@ runs:
     - name: Save the patch
       id: patch
       shell: bash
-      run: |
-        set -euo pipefail
-        out="$RUNNER_TEMP/ci-repair/out"
-        git add --all
-        git diff --cached --binary >"$out/fix.patch"
-        git rev-parse HEAD >"$out/base"
-        tail -c 3000 "$RUNNER_TEMP/ci-repair/transcript.txt" >"$out/summary.txt"
-        [ ! -s "$out/fix.patch" ] || echo "found=true" >>"$GITHUB_OUTPUT"
-        git diff --cached --stat
+      run: bash "$RUNNER_TEMP/ci-repair/scripts/save.sh" finish
 
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
