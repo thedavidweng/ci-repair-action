@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# Writes the relevant parts of the failed jobs' logs to failure.log.
+# Writes the relevant parts of the failed jobs' logs to context.txt.
 set -euo pipefail
 
-work="$RUNNER_TEMP/ci-repair"
+work="$RUNNER_TEMP/free-agent"
 
-branches=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/fix/ci-" --jq '.[].ref | select(test("^refs/heads/fix/ci-[0-9]+$"))')
-if [ -n "$branches" ]; then
-  echo "::error::$branches is waiting for review. Delete the branch to allow a new attempt."
-  exit 1
+if [ "$EDIT" = true ]; then
+  branches=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/fix/ci-" --jq '.[].ref | select(test("^refs/heads/fix/ci-[0-9]+$"))')
+  if [ -n "$branches" ]; then
+    echo "::error::$branches is waiting for review. Delete the branch to allow a new attempt."
+    exit 1
+  fi
 fi
 
 gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "failure") | "\(.id) \(.name)"' >"$work/jobs"
@@ -24,4 +26,4 @@ while read -r id name; do
   grep -nE -- '--- FAIL|FAIL|[Ee]rror|panic|assert' "$work/job.log" | tail -60 || true
   printf '\n### Last lines\n\n'
   tail -250 "$work/job.log"
-done <"$work/jobs" >"$work/failure.log"
+done <"$work/jobs" >>"$work/context.txt"

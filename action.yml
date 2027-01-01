@@ -1,28 +1,49 @@
-name: CI Repair Action
-description: A free AI model finds the cause of a failed CI run and tests a fix. You review the patch. No API key.
+name: Free Agent Action
+description: Give a free AI model a prompt and your repository. Get text, JSON or a patch. No API key needed.
 author: thedavidweng
 branding:
   icon: check-circle
   color: green
 
 inputs:
-  run-id:
-    description: The failed run. Defaults to the current one.
-    default: ${{ github.run_id }}
+  prompt:
+    description: What the model must do. With `failed-run`, the default is scripts/repair.md.
+    default: ""
+  context:
+    description: Text for the model to work on, such as the body of an issue. Put text from strangers here, not in `prompt`.
+    default: ""
+  json:
+    description: The result must be valid JSON. The action fails if it is not.
+    default: "false"
+  edit:
+    description: The model may change files, run commands and use the network. The changes become a patch. Without this, it can only read the checkout.
+    default: "false"
+  failed-run:
+    description: The ID of a failed run. The logs of its failed jobs are added to the context.
+    default: ""
   model:
-    description: An OpenCode model that works without a key.
+    description: An OpenCode model, as `provider/model`. The default is free and works without a key.
     default: opencode/deepseek-v4.1-flash-free
+  api-key:
+    description: Your key for the provider of `model`. With `edit`, the model can read it.
+    default: ""
   timeout-minutes:
     description: How long the model may work.
     default: "45"
   github-token:
-    description: Reads the logs. It needs `actions:read` and `contents:read`. The model does not get it.
+    description: Reads the logs for `failed-run`. It needs `actions:read` and `contents:read`. The model does not get it.
     default: ${{ github.token }}
 
 outputs:
-  found:
-    description: "`true` if there is a patch."
+  result:
+    description: The last answer of the model. Treat it as untrusted text.
+    value: ${{ steps.run.outputs.result }}
+  patch:
+    description: "`true` if the model changed files. The patch is in the `free-agent` artifact."
     value: ${{ steps.patch.outputs.found }}
+  error:
+    description: Why the model gave no answer, for example because it is no longer available.
+    value: ${{ steps.run.outputs.error }}
 
 runs:
   using: composite
@@ -30,32 +51,47 @@ runs:
     # The reusable workflow checks this action out into the workspace. The model and the patch must not see it.
     - name: Prepare
       shell: bash
+      env:
+        CONTEXT: ${{ inputs.context }}
+        EDIT: ${{ inputs.edit }}
       run: |
-        mkdir -p "$RUNNER_TEMP/ci-repair/out"
-        cp -R "$GITHUB_ACTION_PATH/scripts" "$RUNNER_TEMP/ci-repair/scripts"
-        rm -rf "$GITHUB_WORKSPACE/.ci-repair-action"
-        bash "$RUNNER_TEMP/ci-repair/scripts/save.sh" start
+        rm -rf "$RUNNER_TEMP/free-agent"
+        mkdir -p "$RUNNER_TEMP/free-agent/out"
+        cp -R "$GITHUB_ACTION_PATH/scripts" "$RUNNER_TEMP/free-agent/scripts"
+        rm -rf "$GITHUB_WORKSPACE/.free-agent-action"
+        printf '%s' "$CONTEXT" >"$RUNNER_TEMP/free-agent/context.txt"
+        [ "$EDIT" != true ] || bash "$RUNNER_TEMP/free-agent/scripts/save.sh" start
 
     - name: Collect the failure
+      if: inputs.failed-run != ''
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
-        RUN_ID: ${{ inputs.run-id }}
-      run: bash "$RUNNER_TEMP/ci-repair/scripts/collect.sh"
+        RUN_ID: ${{ inputs.failed-run }}
+        EDIT: ${{ inputs.edit }}
+      run: bash "$RUNNER_TEMP/free-agent/scripts/collect.sh"
 
-    - name: Find the cause
+    - name: Run the model
+      id: run
       shell: bash
       env:
+        PROMPT: ${{ inputs.prompt }}
+        JSON: ${{ inputs.json }}
+        EDIT: ${{ inputs.edit }}
+        FAILED_RUN: ${{ inputs.failed-run }}
         MODEL: ${{ inputs.model }}
+        API_KEY: ${{ inputs.api-key }}
         MINUTES: ${{ inputs.timeout-minutes }}
-      run: bash "$RUNNER_TEMP/ci-repair/scripts/solve.sh"
+      run: bash "$RUNNER_TEMP/free-agent/scripts/run.sh"
 
     - name: Save the patch
       id: patch
+      if: inputs.edit == 'true'
       shell: bash
-      run: bash "$RUNNER_TEMP/ci-repair/scripts/save.sh" finish
+      run: bash "$RUNNER_TEMP/free-agent/scripts/save.sh" finish
 
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      if: inputs.edit == 'true'
       with:
-        name: ci-repair
-        path: ${{ runner.temp }}/ci-repair/out
+        name: free-agent
+        path: ${{ runner.temp }}/free-agent/out
