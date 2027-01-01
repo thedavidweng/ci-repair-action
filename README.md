@@ -1,4 +1,4 @@
-# CI Repair
+# CI Repair Action
 
 [![CI](https://github.com/thedavidweng/ci-repair-action/actions/workflows/ci.yml/badge.svg)](https://github.com/thedavidweng/ci-repair-action/actions/workflows/ci.yml)
 [![End to end](https://github.com/thedavidweng/ci-repair-action/actions/workflows/e2e.yml/badge.svg)](https://github.com/thedavidweng/ci-repair-action/actions/workflows/e2e.yml)
