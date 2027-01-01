@@ -60,7 +60,11 @@ fi
 cat "$RUNNER_TEMP/ci-repair/report.md" >>"$GITHUB_STEP_SUMMARY"
 
 export ISSUE_TITLE
-issue=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --limit 1000 --json number,title --jq '[.[] | select(.title == env.ISSUE_TITLE) | .number][0] // empty')
+find_issue() {
+  gh issue list -R "$GITHUB_REPOSITORY" --state open --limit 1000 --json number,title --jq '[.[] | select(.title == env.ISSUE_TITLE) | .number][0] // empty'
+}
+# The branch is already pushed, so a short GitHub outage must not lose the report.
+issue=$(find_issue || { sleep 10 && find_issue; } || { sleep 30 && find_issue; })
 if [ -n "$issue" ]; then
   gh issue comment "$issue" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/ci-repair/report.md"
 else

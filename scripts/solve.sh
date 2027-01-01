@@ -16,5 +16,7 @@ echo "$sha256  $work/opencode.tar.gz" | sha256sum --check --quiet
 mkdir "$work/opencode"
 tar -xzf "$work/opencode.tar.gz" -C "$work/opencode"
 
+# Web search asks which provider to use. Nobody can answer, and OpenCode then fails the whole run.
+export OPENCODE_CONFIG_CONTENT='{"permissions":[{"action":"websearch","resource":"*","effect":"deny"}]}'
 timeout "${MINUTES}m" "$work/opencode/opencode" run --standalone --auto --model "$MODEL" \
   --file "$work/failure.log" "$(cat "$work/scripts/prompt.md")" | tee "$work/transcript.txt"
