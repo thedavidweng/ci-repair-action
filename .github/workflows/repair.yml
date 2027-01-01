@@ -35,7 +35,6 @@ permissions: {}
 jobs:
   solve:
     name: Find a fix
-    if: ${{ !github.event.repository.private || inputs.allow-private }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -49,7 +48,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ inputs.run-id }}
-        run: gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq '"sha=\(.head_sha)"' >>"$GITHUB_OUTPUT"
+          ALLOW_PRIVATE: ${{ inputs.allow-private }}
+        run: |
+          # The event of a scheduled run does not say whether the repository is private.
+          private=$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)
+          if [ "$private" != false ] && [ "$ALLOW_PRIVATE" != true ]; then
+            echo "::error::This repository is private. Set allow-private to send its code to the model's provider."
+            exit 1
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq '"sha=\(.head_sha)"' >>"$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.run.outputs.sha }}

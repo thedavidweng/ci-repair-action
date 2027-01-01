@@ -93,7 +93,7 @@ Logs can contain text from strangers. The model is told to treat them as data, b
 
 ## Privacy
 
-The model's provider sees your code and logs, so private repositories are skipped unless you set `allow-private`. Some free models train on the data. Check the [privacy list](https://opencode.ai/docs/zen) before you choose another one.
+The model's provider sees your code and logs, so the workflow stops in a private repository unless you set `allow-private`. The two actions do not check this. Some free models train on the data. Check the [privacy list](https://opencode.ai/docs/zen) before you choose another one.
 
 Free models change without notice. The end-to-end workflow repairs a small example every week to show whether the default still works.
 

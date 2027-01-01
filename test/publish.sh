@@ -13,7 +13,7 @@ echo "$*" >>"$CALLS"
 GH
 chmod +x "$tmp/bin/gh"
 
-export PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" RUN_ID=7 ISSUE_TITLE="CI fails: CI" DEFAULT_BRANCH=main
+export PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" RUN_ID=7 ISSUE_TITLE="CI fails: CI"
 export GITHUB_REPOSITORY=o/r GITHUB_SERVER_URL=https://github.com GITHUB_STEP_SUMMARY="$tmp/step-summary"
 export GIT_CONFIG_GLOBAL=/dev/null GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
 

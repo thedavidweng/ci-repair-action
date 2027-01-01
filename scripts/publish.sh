@@ -31,7 +31,8 @@ if [ -s "$out/fix.patch" ]; then
       checks="$VERIFY_WORKFLOW started on the branch."
     fi
   fi
-  result="Proposed fix: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$DEFAULT_BRANCH...$branch?expand=1
+  base=$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)
+  result="Proposed fix: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$base...$branch?expand=1
 
 $checks Review the change before you open the pull request."
 fi
