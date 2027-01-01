@@ -99,13 +99,17 @@ Free models change without notice. The end-to-end workflow repairs a small examp
 
 ## Results
 
-One real failure, a race that lost an event in a Go desktop app:
+Five real failures from five repositories, with the default model, during development. Each took 3 to 12 minutes.
 
-| Model | Result |
+| Failure | Result |
 | --- | --- |
-| DeepSeek V4.1 Flash | Found the cause and fixed it, 2 of 2 tries, about 10 minutes each |
-| Hy4 Flash | Found the cause in 16 minutes, but the fix had a side effect |
-| MiMo V2.6 Flash | No result in 45 minutes |
+| Go desktop app: a race lost an event | Fixed the race |
+| Go app: a download was cancelled while the disk was slow | Fixed in two lines. An earlier version of the prompt led to a 100-line rewrite |
+| Go CLI: a concurrency test failed at random | Saw that the test was wrong, not the product |
+| TypeScript: a fake process in a test was not ready | The same fix that the maintainer had made |
+| Rust: temporary directories collided on macOS | The same fix that the maintainer had made |
+
+Two other free models tried the first failure. Hy4 Flash found the cause in 16 minutes, but its fix had a side effect. MiMo V2.6 Flash had no result after 45 minutes.
 
 ## Credits
 
