@@ -210,7 +210,7 @@ The model's provider sees your prompt, your context and the files that the model
 
 Free models come and go. If yours is gone, the action fails and lists the free models that are available, from [models.dev](https://models.dev). The repair workflow also reports this in the issue. The end-to-end workflow of this repository checks the default model every week.
 
-There is a usage limit, which seems to count per IP address. GitHub's runners share addresses, so a job can fail because of it. Run it again later.
+The free service can answer "Free usage limit reached" although the limit is not reached. In our tests it refused some prompts every time and accepted others in the same minute. OpenCode does not document the rule ([reports](https://github.com/anomalyco/opencode/issues/59387)). Try your prompt before you depend on it.
 
 ## Credits
 

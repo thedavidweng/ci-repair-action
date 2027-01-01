@@ -56,7 +56,7 @@ if [ "$status" != 0 ]; then
     free=$(curl -fsSL --retry 3 https://models.dev/api.json | jq -r '.opencode.models | to_entries | map(select(.value.cost.input == 0 and .value.cost.output == 0 and .value.status != "deprecated")) | sort_by(.value.release_date) | reverse | .[] | "- opencode/\(.key) (\(.value.release_date))"')
     message+=$'\n\nUpdate the action or set the `model` input. Free models that are available now:\n'"$free"$'\n\nSome of them train on your data. See https://opencode.ai/docs/zen'
   fi
-  [[ "$message" != "Free usage limit reached"* ]] || message="The free usage limit is reached. Run the job again later."
+  [[ "$message" != "Free usage limit reached"* ]] || message="The free service refused the request. Either the usage limit is reached, or it does not accept this kind of request."
   fail "${message:-OpenCode stopped with status $status.}"
 fi
 
