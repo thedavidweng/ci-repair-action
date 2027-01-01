@@ -13,6 +13,10 @@ on:
         description: An OpenCode model that works without a key.
         type: string
         default: opencode/deepseek-v4.1-flash-free
+      prompt:
+        description: Replaces the prompt in scripts/repair.md.
+        type: string
+        default: ""
       setup:
         description: Shell commands that install what the tests need.
         type: string
@@ -42,6 +46,7 @@ jobs:
       actions: read # Read the logs of the failed jobs.
     outputs:
       sha: ${{ steps.run.outputs.sha }}
+      error: ${{ steps.agent.outputs.error }}
     steps:
       - name: Find the commit
         id: run
@@ -74,16 +79,20 @@ jobs:
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
-          path: .ci-repair-action
+          path: .free-agent-action
           persist-credentials: false
-      - uses: ./.ci-repair-action
+      - uses: ./.free-agent-action
+        id: agent
         with:
-          run-id: ${{ inputs.run-id }}
+          failed-run: ${{ inputs.run-id }}
+          edit: true
+          prompt: ${{ inputs.prompt }}
           model: ${{ inputs.model }}
 
   publish:
     name: Publish the fix
     needs: solve
+    if: ${{ !cancelled() && (needs.solve.result == 'success' || needs.solve.outputs.error != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -99,10 +108,12 @@ jobs:
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
-          path: .ci-repair-action
+          path: .free-agent-action
           persist-credentials: false
-      - uses: ./.ci-repair-action/publish
+      - uses: ./.free-agent-action/publish
         with:
           run-id: ${{ inputs.run-id }}
+          branch: fix/ci-${{ inputs.run-id }}
+          error: ${{ needs.solve.outputs.error }}
           issue-title: ${{ inputs.issue-title }}
           verify-workflow: ${{ inputs.verify-workflow }}

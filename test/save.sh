@@ -7,8 +7,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export RUNNER_TEMP="$tmp/runner" GITHUB_OUTPUT="$tmp/output" GIT_CONFIG_GLOBAL=/dev/null
 
-mkdir -p "$tmp/repo" "$RUNNER_TEMP/ci-repair/out"
-echo cause >"$RUNNER_TEMP/ci-repair/transcript.txt"
+mkdir -p "$tmp/repo" "$RUNNER_TEMP/free-agent/out"
+echo cause >"$RUNNER_TEMP/free-agent/result.txt"
 cd "$tmp/repo"
 git init -q
 echo old >code
@@ -16,7 +16,7 @@ git add --all && git -c user.name=t -c user.email=t@example.com commit -qm base
 expect() {
   : >"$GITHUB_OUTPUT"
   bash "$root/scripts/save.sh" finish >/dev/null
-  changed=$(git apply --numstat --allow-empty "$RUNNER_TEMP/ci-repair/out/fix.patch" | cut -f3 | tr '\n' ' ')
+  changed=$(git apply --numstat --allow-empty "$RUNNER_TEMP/free-agent/out/fix.patch" | cut -f3 | tr '\n' ' ')
   [ "$changed" = "$1" ] || { echo "FAIL: the patch changes '$changed', not '$1'"; exit 1; }
 }
 

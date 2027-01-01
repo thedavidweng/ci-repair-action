@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Writes the relevant parts of the failed jobs' logs to failure.log.
+# Writes the relevant parts of the failed jobs' logs to context.txt.
 set -euo pipefail
 
-work="$RUNNER_TEMP/ci-repair"
+work="$RUNNER_TEMP/free-agent"
 
 branches=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/fix/ci-" --jq '.[].ref | select(test("^refs/heads/fix/ci-[0-9]+$"))')
 if [ -n "$branches" ]; then
@@ -24,4 +24,4 @@ while read -r id name; do
   grep -nE -- '--- FAIL|FAIL|[Ee]rror|panic|assert' "$work/job.log" | tail -60 || true
   printf '\n### Last lines\n\n'
   tail -250 "$work/job.log"
-done <"$work/jobs" >"$work/failure.log"
+done <"$work/jobs" >>"$work/context.txt"

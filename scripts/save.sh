@@ -3,7 +3,7 @@
 # save.sh finish: writes what the model changed since then to fix.patch.
 set -euo pipefail
 
-work="$RUNNER_TEMP/ci-repair"
+work="$RUNNER_TEMP/free-agent"
 # A separate index, so that the model sees a normal checkout.
 export GIT_INDEX_FILE="$work/index"
 
@@ -24,5 +24,5 @@ git diff --cached --numstat --no-renames --diff-filter=A -z "$before" |
 git diff --cached --binary "$before" >"$work/out/fix.patch"
 git diff --cached --stat "$before"
 git rev-parse HEAD >"$work/out/base"
-tail -c 3000 "$work/transcript.txt" >"$work/out/summary.txt"
+tail -c 3000 "$work/result.txt" >"$work/out/summary.txt"
 [ ! -s "$work/out/fix.patch" ] || echo "found=true" >>"$GITHUB_OUTPUT"
