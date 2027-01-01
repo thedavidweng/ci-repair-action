@@ -191,7 +191,7 @@ Two other free models tried the first failure. Hy4 Flash found the cause in 16 m
 ## Safety
 
 - The model is not given a token. Run it in a job with a read-only token and no secrets except `api-key`, and write in another job.
-- Without `edit`, it has no shell and no network, and it cannot read files outside the checkout.
+- Without `edit`, it has no shell and no network, and it cannot read files outside the checkout. It can read everything in the checkout, so use `persist-credentials: false` and write no secrets there.
 - With `edit`, it runs code. Use this only in a job without secrets. It can read `api-key`.
 - Do not check out the code of a pull request from a fork. OpenCode loads settings from the checkout, and a link in it can point to other files.
 - `publish` applies a patch and runs none of its code. It refuses a patch that changes `.github`.
