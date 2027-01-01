@@ -1,5 +1,5 @@
 name: CI Repair Action
-description: A free AI model finds the cause of a failed CI run, tests a fix and pushes it to a branch for review. No API key.
+description: A free AI model finds the cause of a failed CI run and tests a fix. You review the patch. No API key.
 author: thedavidweng
 branding:
   icon: tool
