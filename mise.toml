@@ -1,0 +1,16 @@
+[tools]
+"github:jdx/arbitre" = "3"
+hk = "2"
+shellcheck = "latest"
+
+[hooks]
+postinstall = "hk install --mise"
+
+[tasks.lint]
+run = ["shellcheck scripts/*.sh test/*.sh", "arbitre --profile default"]
+
+[tasks.test]
+run = "bash test/publish.sh"
+
+[tasks.gate]
+depends = ["lint", "test"]

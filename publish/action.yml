@@ -1,0 +1,35 @@
+name: CI Repair - publish
+description: Pushes the patch from CI Repair to a branch and reports it in an issue. It runs no code from the repository.
+author: thedavidweng
+
+inputs:
+  run-id:
+    description: The failed run. Defaults to the current one.
+    default: ${{ github.run_id }}
+  issue-title:
+    description: The open issue that gets the report. It is created if there is none.
+    default: "CI fails: ${{ github.workflow }}"
+  verify-workflow:
+    description: A workflow file with a `workflow_dispatch` trigger to run on the branch, such as `ci.yml`. It is not started if it uses secrets.
+    default: ""
+  github-token:
+    description: It needs `contents:write` and `issues:write`, and `actions:write` for `verify-workflow`.
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: ci-repair
+        path: ${{ runner.temp }}/ci-repair/out
+
+    - name: Push the branch and report
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        RUN_ID: ${{ inputs.run-id }}
+        ISSUE_TITLE: ${{ inputs.issue-title }}
+        VERIFY_WORKFLOW: ${{ inputs.verify-workflow }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      run: bash "$GITHUB_ACTION_PATH/../scripts/publish.sh"

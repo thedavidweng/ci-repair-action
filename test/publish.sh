@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Runs scripts/publish.sh against a local remote and a fake gh.
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+mkdir "$tmp/bin"
+cat >"$tmp/bin/gh" <<'GH'
+#!/usr/bin/env bash
+echo "$*" >>"$CALLS"
+GH
+chmod +x "$tmp/bin/gh"
+
+export PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" RUN_ID=7 ISSUE_TITLE="CI fails: CI" DEFAULT_BRANCH=main
+export GITHUB_REPOSITORY=o/r GITHUB_SERVER_URL=https://github.com GITHUB_STEP_SUMMARY="$tmp/step-summary"
+export GIT_CONFIG_GLOBAL=/dev/null GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
+
+# publish <file to change> <verify workflow>: returns the exit status of the script
+publish() {
+  rm -rf "$tmp/repo" "$tmp/remote" "$tmp/runner" "$CALLS"
+  mkdir -p "$tmp/repo/.github/workflows" "$tmp/runner/ci-repair/out"
+  git init -q --bare "$tmp/remote"
+  cd "$tmp/repo"
+  git init -q -b main
+  echo old >code
+  echo "on: workflow_dispatch" >.github/workflows/plain.yml
+  # shellcheck disable=SC2016
+  echo 'token: ${{ secrets.TOKEN }}' >.github/workflows/secret.yml
+  git add --all && git commit -qm base && git remote add origin "$tmp/remote"
+  git rev-parse HEAD >"$tmp/runner/ci-repair/out/base"
+  echo new >"$1"
+  git add --all && git diff --cached --binary >"$tmp/runner/ci-repair/out/fix.patch"
+  git reset -q --hard
+  echo cause >"$tmp/runner/ci-repair/out/summary.txt"
+  RUNNER_TEMP="$tmp/runner" VERIFY_WORKFLOW=$2 bash "$root/scripts/publish.sh" >"$tmp/log" 2>&1
+}
+fail() {
+  echo "FAIL: $1"
+  cat "$tmp/log"
+  exit 1
+}
+
+publish code plain.yml || fail "a valid patch must be published"
+[ "$(git -C "$tmp/remote" show fix/ci-7:code)" = new ] || fail "the branch must hold the fix"
+grep -q "workflow run plain.yml" "$CALLS" || fail "the verify workflow must start"
+
+publish code secret.yml || fail "a valid patch must be published"
+! grep -q "workflow run" "$CALLS" || fail "a workflow with secrets must not run unreviewed code"
+
+! publish .github/workflows/plain.yml "" || fail "a patch to .github must be refused"
+[ -z "$(git -C "$tmp/remote" branch)" ] || fail "a refused patch must not be pushed"
+
+echo "publish: ok"

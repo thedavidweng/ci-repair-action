@@ -1,0 +1,101 @@
+name: Repair
+
+# Reusable workflow. `solve` runs the model and the repository's code with a
+# read-only token and no secrets. `publish` can write, but runs no repository code.
+on:
+  workflow_call:
+    inputs:
+      run-id:
+        description: The failed run. Defaults to the current one.
+        type: string
+        default: ${{ github.run_id }}
+      model:
+        description: An OpenCode model that works without a key.
+        type: string
+        default: opencode/deepseek-v4.1-flash-free
+      setup:
+        description: Shell commands that install what the tests need.
+        type: string
+        default: ""
+      issue-title:
+        description: The open issue that gets the report. It is created if there is none.
+        type: string
+        default: "CI fails: ${{ github.workflow }}"
+      verify-workflow:
+        description: A workflow file with a `workflow_dispatch` trigger to run on the branch. It is not started if it uses secrets.
+        type: string
+        default: ""
+      allow-private:
+        description: Also run in a private repository. The model's provider then sees private code.
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  solve:
+    name: Find a fix
+    if: ${{ !github.event.repository.private || inputs.allow-private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read # Read the logs of the failed jobs.
+    outputs:
+      sha: ${{ steps.run.outputs.sha }}
+    steps:
+      - name: Find the commit
+        id: run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run-id }}
+        run: gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq '"sha=\(.head_sha)"' >>"$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.run.outputs.sha }}
+          persist-credentials: false
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        if: ${{ hashFiles('mise.toml', '.mise.toml', '.tool-versions') != '' }}
+        with:
+          cache: false
+      - name: Set up
+        if: ${{ inputs.setup != '' }}
+        env:
+          SETUP: ${{ inputs.setup }}
+        run: bash -euo pipefail -c "$SETUP"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .ci-repair-action
+          persist-credentials: false
+      - uses: ./.ci-repair-action
+        with:
+          run-id: ${{ inputs.run-id }}
+          model: ${{ inputs.model }}
+
+  publish:
+    name: Publish the fix
+    needs: solve
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # Push the branch.
+      actions: write # Start the verify workflow.
+      issues: write # Report the result.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.solve.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .ci-repair-action
+          persist-credentials: false
+      - uses: ./.ci-repair-action/publish
+        with:
+          run-id: ${{ inputs.run-id }}
+          issue-title: ${{ inputs.issue-title }}
+          verify-workflow: ${{ inputs.verify-workflow }}

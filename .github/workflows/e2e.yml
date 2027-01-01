@@ -1,0 +1,71 @@
+name: End to end
+
+# Lets a real model repair test/fixture, which is broken on purpose. The weekly
+# run also shows when the free model is no longer available.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency: end-to-end
+
+jobs:
+  broken:
+    name: Broken fixture
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 test/fixture/test_stats.py
+
+  repair:
+    needs: broken
+    permissions:
+      contents: write
+      actions: write
+      issues: write
+    uses: ./.github/workflows/repair.yml
+    with:
+      verify-workflow: ci.yml
+
+  check:
+    name: Check the fix
+    needs: repair
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # Delete the branch.
+      actions: read
+      issues: write # Close the report.
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BRANCH: fix/ci-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.BRANCH }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: The fix is limited to the product and passes
+        run: |
+          [ "$(git diff --name-only HEAD~1)" = test/fixture/stats.py ]
+          python3 test/fixture/test_stats.py
+      - name: The verify workflow ran on the branch
+        run: |
+          id=$(gh run list --workflow ci.yml --branch "$BRANCH" --json databaseId --jq '.[0].databaseId')
+          gh run watch "$id" --exit-status
+      - name: Clean up
+        if: always()
+        shell: bash
+        run: |
+          gh issue list --state open --json number,title --jq '.[] | select(.title == "CI fails: " + env.GITHUB_WORKFLOW) | .number' | xargs -r -n 1 gh issue close
+          gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$BRANCH"
