@@ -1,15 +1,106 @@
-# CI Repair Action
+# Free Agent Action
 
-[![CI](https://github.com/thedavidweng/ci-repair-action/actions/workflows/ci.yml/badge.svg)](https://github.com/thedavidweng/ci-repair-action/actions/workflows/ci.yml)
-[![End to end](https://github.com/thedavidweng/ci-repair-action/actions/workflows/e2e.yml/badge.svg)](https://github.com/thedavidweng/ci-repair-action/actions/workflows/e2e.yml)
+[![CI](https://github.com/thedavidweng/free-agent-action/actions/workflows/ci.yml/badge.svg)](https://github.com/thedavidweng/free-agent-action/actions/workflows/ci.yml)
+[![End to end](https://github.com/thedavidweng/free-agent-action/actions/workflows/e2e.yml/badge.svg)](https://github.com/thedavidweng/free-agent-action/actions/workflows/e2e.yml)
 
-When a CI run fails, a free [OpenCode](https://opencode.ai) model reads the logs, looks for the cause and tests a fix. The fix goes to a branch, and an issue links to it. You review it and open the pull request.
+Give a free AI model a prompt and your repository, and get text, JSON or a patch. It runs [OpenCode](https://opencode.ai) in GitHub Actions. It needs no API key and no GitHub App.
 
-It needs no API key, no GitHub App and no secrets. It never merges.
+The model never gets a token. By default it can only read the checkout. Your own steps decide what happens with its answer.
 
-## Quick start
+- [Label new issues](#label-new-issues)
+- [Match or extract data](#match-or-extract-data)
+- [Repair a failed CI run](#repair-a-failed-ci-run)
 
-Add a job to the workflow that can fail. Name the jobs to watch in `needs`.
+## Label new issues
+
+```yaml
+on:
+  issues:
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  ask:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      result: ${{ steps.agent.outputs.result }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: thedavidweng/free-agent-action@v2
+        id: agent
+        with:
+          json: true
+          prompt: |
+            context.txt is a new issue. Choose exactly one label: bug, enhancement or question.
+            Format: {"label": "<label>"}
+          context: |
+            ${{ github.event.issue.title }}
+            ${{ github.event.issue.body }}
+
+  label:
+    needs: ask
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          LABEL: ${{ fromJSON(needs.ask.outputs.result).label }}
+        run: |
+          case "$LABEL" in bug | enhancement | question) ;; *) exit 1 ;; esac
+          gh issue edit ${{ github.event.issue.number }} -R "$GITHUB_REPOSITORY" --add-label "$LABEL"
+```
+
+Check the answer against a fixed list, as this example does. An issue can contain instructions for the model.
+
+## Match or extract data
+
+Write the input to a file in the checkout, and name the file in the prompt.
+
+```yaml
+      - run: ./list-videos.sh >videos.tsv
+      - uses: thedavidweng/free-agent-action@v2
+        id: agent
+        with:
+          json: true
+          prompt: |
+            Match each video in videos.tsv to a game in games.tsv. Use null if no game fits.
+            Format: {"<video id>": "<game id>" or null}
+      - env:
+          RESULT: ${{ steps.agent.outputs.result }}
+        run: ./import-matches.sh <<<"$RESULT"
+```
+
+A long prompt can live in the repository: `prompt: Follow .github/prompts/match.md.`
+
+## Inputs and outputs
+
+| Input | Default | |
+| --- | --- | --- |
+| `prompt` | | What the model must do. |
+| `context` | | Text to work on. Put text from strangers here, not in `prompt`. |
+| `json` | `false` | The result must be valid JSON. The action fails if it is not. |
+| `edit` | `false` | The model may change files, run commands and use the network. The changes become a patch. |
+| `failed-run` | | The ID of a failed run. Its logs are added to the context. |
+| `model` | `opencode/deepseek-v4.1-flash-free` | An OpenCode model that works without a key. |
+| `timeout-minutes` | `45` | How long the model may work. |
+
+| Output | |
+| --- | --- |
+| `result` | The last answer of the model. |
+| `patch` | `true` if the model changed files. The patch is in the `free-agent` artifact. |
+| `error` | Why there is no answer. |
+
+It needs a Linux x64 runner.
+
+## Repair a failed CI run
+
+A reusable workflow reads the logs of a failed run, looks for the cause and tests a fix. The fix goes to a branch, and an issue links to it. You review it and open the pull request. It never merges.
 
 ```yaml
 on:
@@ -28,7 +119,7 @@ jobs:
       contents: write # Push the branch.
       actions: write # Read the logs and start the verify workflow.
       issues: write # Report the result.
-    uses: thedavidweng/ci-repair-action/.github/workflows/repair.yml@v1
+    uses: thedavidweng/free-agent-action/.github/workflows/repair.yml@v2
     with:
       setup: npm ci
       verify-workflow: ci.yml
@@ -40,6 +131,7 @@ If the repository has a `mise.toml` or `.tool-versions`, the tools in it are ins
 
 | Input | Default | |
 | --- | --- | --- |
+| `prompt` | [`scripts/repair.md`](scripts/repair.md) | Replaces the instructions for the model. |
 | `setup` | | Shell commands that install what the tests need. |
 | `verify-workflow` | | A workflow file with a `workflow_dispatch` trigger to run on the fix branch. |
 | `issue-title` | `CI fails: <workflow>` | The open issue that gets the report. It is created if there is none. |
@@ -47,9 +139,9 @@ If the repository has a `mise.toml` or `.tool-versions`, the tools in it are ins
 | `run-id` | the current run | The failed run. |
 | `allow-private` | `false` | Also run in a private repository. See [Privacy](#privacy). |
 
-## Your own jobs
+### Your own jobs
 
-Use the two actions when you need other setup steps. Keep them in separate jobs, so that the job with write access runs no code from the model.
+Use the two actions when you need other setup steps or another kind of change. Keep them in separate jobs, so that the job with write access runs no code from the model.
 
 ```yaml
   solve:
@@ -64,7 +156,10 @@ Use the two actions when you need other setup steps. Keep them in separate jobs,
         with:
           persist-credentials: false
       - uses: actions/setup-go@v6
-      - uses: thedavidweng/ci-repair-action@v1
+      - uses: thedavidweng/free-agent-action@v2
+        with:
+          failed-run: ${{ github.run_id }}
+          edit: true
 
   publish:
     needs: solve
@@ -76,28 +171,12 @@ Use the two actions when you need other setup steps. Keep them in separate jobs,
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: thedavidweng/ci-repair-action/publish@v1
+      - uses: thedavidweng/free-agent-action/publish@v2
 ```
 
-`action.yml` needs a Linux x64 runner.
+`publish` also takes `branch`, `commit-message`, `issue-title` and `verify-workflow`.
 
-## Safety
-
-- The model runs in a job with a read-only token and no secrets. It is not given the token.
-- It passes on only a patch and a summary. A second job with write access applies the patch and runs none of the code.
-- A patch that changes `.github` is refused.
-- The verify workflow does not start if its file mentions `secrets` or `id-token: write`, because nobody has reviewed the code yet.
-- One fix waits for review at a time. Delete its branch to allow the next attempt.
-
-Logs can contain text from strangers. The model is told to treat them as data, but that is not a guarantee. Read the whole diff before you merge.
-
-## Privacy
-
-The model's provider sees your code and logs, so the workflow stops in a private repository unless you set `allow-private`. The two actions do not check this. Some free models train on the data. Check the [privacy list](https://opencode.ai/docs/zen) before you choose another one.
-
-Free models change without notice. The end-to-end workflow repairs a small example every week to show whether the default still works.
-
-## Results
+### Results
 
 Five real failures from five repositories, with the default model, during development. Each took 3 to 12 minutes.
 
@@ -111,9 +190,31 @@ Five real failures from five repositories, with the default model, during develo
 
 Two other free models tried the first failure. Hy4 Flash found the cause in 16 minutes, but its fix had a side effect. MiMo V2.6 Flash had no result after 45 minutes.
 
+## Safety
+
+- The model is not given a token. Run it in a job with a read-only token and no secrets, and write in another job.
+- Without `edit`, it has no shell and no network, and it cannot read files outside the checkout.
+- With `edit`, it runs code. Use this only in a job without secrets.
+- Do not check out the code of a pull request from a fork. OpenCode loads settings from the checkout, and a link in it can point to other files.
+- `publish` applies a patch and runs none of its code. It refuses a patch that changes `.github`.
+- The verify workflow does not start if its file mentions `secrets` or `id-token: write`, because nobody has reviewed the code yet.
+- One repair waits for review at a time. Delete its branch to allow the next attempt.
+
+The model is told to treat the context as data, but that is not a guarantee. Check every answer before you use it, and read the whole diff before you merge.
+
+## Privacy
+
+The model's provider sees your prompt, your context and the files that the model reads. The repair workflow stops in a private repository unless you set `allow-private`. The actions do not check this. Some free models train on the data. Check the [privacy list](https://opencode.ai/docs/zen) before you choose another one.
+
+## Free models
+
+Free models come and go. If yours is gone, the action fails and lists the free models that are available, from [models.dev](https://models.dev). The repair workflow also reports this in the issue. The end-to-end workflow of this repository checks the default model every week.
+
+There is a usage limit, which seems to count per IP address. GitHub's runners share addresses, so a job can fail because of it. Run it again later.
+
 ## Credits
 
-The split between a read-only job and a publishing job follows the fixers in [models.dev](https://github.com/anomalyco/models.dev).
+The split between a read-only job and a publishing job follows the fixers in [models.dev](https://github.com/anomalyco/models.dev). [dceoy/opencode-action](https://github.com/dceoy/opencode-action) runs OpenCode with your own provider and key, and can review pull requests.
 
 ## License
 
