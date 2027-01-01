@@ -3,7 +3,7 @@
 [![CI](https://github.com/thedavidweng/free-agent-action/actions/workflows/ci.yml/badge.svg)](https://github.com/thedavidweng/free-agent-action/actions/workflows/ci.yml)
 [![End to end](https://github.com/thedavidweng/free-agent-action/actions/workflows/e2e.yml/badge.svg)](https://github.com/thedavidweng/free-agent-action/actions/workflows/e2e.yml)
 
-Give a free AI model a prompt and your repository, and get text, JSON or a patch. It runs [OpenCode](https://opencode.ai) in GitHub Actions. It needs no API key and no GitHub App.
+Give a free AI model a prompt and your repository, and get text, JSON or a patch. It runs [OpenCode](https://opencode.ai) in GitHub Actions. It needs no API key and no GitHub App. You can use your own key and another model.
 
 The model never gets a token. By default it can only read the checkout. Your own steps decide what happens with its answer.
 
@@ -23,14 +23,9 @@ permissions: {}
 jobs:
   ask:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     outputs:
       result: ${{ steps.agent.outputs.result }}
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
       - uses: thedavidweng/free-agent-action@v2
         id: agent
         with:
@@ -87,7 +82,8 @@ A long prompt can live in the repository: `prompt: Follow .github/prompts/match.
 | `json` | `false` | The result must be valid JSON. The action fails if it is not. |
 | `edit` | `false` | The model may change files, run commands and use the network. The changes become a patch. |
 | `failed-run` | | The ID of a failed run. Its logs are added to the context. |
-| `model` | `opencode/deepseek-v4.1-flash-free` | An OpenCode model that works without a key. |
+| `model` | `opencode/deepseek-v4.1-flash-free` | An OpenCode model, as `provider/model`. |
+| `api-key` | | Your key for the provider of `model`. See [Your own key](#your-own-key). |
 | `timeout-minutes` | `45` | How long the model may work. |
 
 | Output | |
@@ -135,9 +131,11 @@ If the repository has a `mise.toml` or `.tool-versions`, the tools in it are ins
 | `setup` | | Shell commands that install what the tests need. |
 | `verify-workflow` | | A workflow file with a `workflow_dispatch` trigger to run on the fix branch. |
 | `issue-title` | `CI fails: <workflow>` | The open issue that gets the report. It is created if there is none. |
-| `model` | `opencode/deepseek-v4.1-flash-free` | An OpenCode model that works without a key. |
+| `model` | `opencode/deepseek-v4.1-flash-free` | An OpenCode model, as `provider/model`. |
 | `run-id` | the current run | The failed run. |
 | `allow-private` | `false` | Also run in a private repository. See [Privacy](#privacy). |
+
+To use your own key, pass it as the secret `api-key`. The model can read it, so read [Your own key](#your-own-key) first.
 
 ### Your own jobs
 
@@ -192,9 +190,9 @@ Two other free models tried the first failure. Hy4 Flash found the cause in 16 m
 
 ## Safety
 
-- The model is not given a token. Run it in a job with a read-only token and no secrets, and write in another job.
+- The model is not given a token. Run it in a job with a read-only token and no secrets except `api-key`, and write in another job.
 - Without `edit`, it has no shell and no network, and it cannot read files outside the checkout.
-- With `edit`, it runs code. Use this only in a job without secrets.
+- With `edit`, it runs code. Use this only in a job without secrets. It can read `api-key`.
 - Do not check out the code of a pull request from a fork. OpenCode loads settings from the checkout, and a link in it can point to other files.
 - `publish` applies a patch and runs none of its code. It refuses a patch that changes `.github`.
 - The verify workflow does not start if its file mentions `secrets` or `id-token: write`, because nobody has reviewed the code yet.
@@ -210,7 +208,21 @@ The model's provider sees your prompt, your context and the files that the model
 
 Free models come and go. If yours is gone, the action fails and lists the free models that are available, from [models.dev](https://models.dev). The repair workflow also reports this in the issue. The end-to-end workflow of this repository checks the default model every week.
 
-The free service can answer "Free usage limit reached" although the limit is not reached. In our tests it refused some prompts every time and accepted others in the same minute. OpenCode does not document the rule ([reports](https://github.com/anomalyco/opencode/issues/59387)). Try your prompt before you depend on it.
+The free service can answer "Free usage limit reached" although the limit is not reached. In our tests it refused some prompts every time and accepted others in the same minute. OpenCode does not document the rule ([reports](https://github.com/anomalyco/opencode/issues/59387)). Try your prompt before you depend on it, or use your own key.
+
+## Your own key
+
+```yaml
+      - uses: thedavidweng/free-agent-action@v2
+        with:
+          model: openrouter/deepseek/deepseek-v4.1-flash
+          api-key: ${{ secrets.OPENROUTER_API_KEY }}
+          prompt: ...
+```
+
+`model` takes any provider and model that OpenCode knows. [models.dev](https://models.dev) lists them.
+
+Without `edit`, the model has no tool that can read the key. With `edit`, it has a shell, and text in the context could make it leak the key. Use a key with a low spending limit, and do not combine `edit` with text from strangers.
 
 ## Credits
 

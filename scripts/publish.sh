@@ -26,7 +26,7 @@ push_fix() {
       checks="No checks ran on the branch, because $VERIFY_WORKFLOW did not start. It needs a \`workflow_dispatch\` trigger."
     fi
   fi
-  result="Proposed change: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$base...$BRANCH?expand=1
+  result="Proposed change: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$base...$(jq -rn --arg b "$BRANCH" '$b | @uri')?expand=1
 
 $checks Review the change before you open the pull request."
 }

@@ -42,7 +42,10 @@ if [ "$EDIT" = true ]; then
 else
   permissions='[{"action":"*","resource":"*","effect":"deny"},{"action":"read","resource":"*","effect":"allow"},{"action":"glob","resource":"*","effect":"allow"},{"action":"grep","resource":"*","effect":"allow"}]'
 fi
-export OPENCODE_CONFIG_CONTENT="{\"permissions\":$permissions}"
+providers='{}'
+# OpenCode reads the key from the environment, so that it is in no file and no argument.
+[ -z "${API_KEY:-}" ] || providers=$(jq -cn --arg id "${MODEL%%/*}" '{($id): {settings: {apiKey: "{env:API_KEY}"}}}')
+export OPENCODE_CONFIG_CONTENT="{\"permissions\":$permissions,\"providers\":$providers}"
 
 status=0
 timeout "${MINUTES}m" "$OPENCODE" run --standalone --auto --format json --model "$MODEL" ${files[@]+"${files[@]}"} "$PROMPT" |
@@ -53,10 +56,10 @@ if [ "$status" != 0 ]; then
   message=$(jq -rs '[.[] | select(.type == "error") | .error.message // (.error | tostring)] | last // empty' "$work/events.jsonl" || true)
   [ "$status" != 124 ] || message="The model did not finish in $MINUTES minutes."
   if [[ "$message" == "Model unavailable"* ]]; then
-    free=$(curl -fsSL --retry 3 https://models.dev/api.json | jq -r '.opencode.models | to_entries | map(select(.value.cost.input == 0 and .value.cost.output == 0 and .value.status != "deprecated")) | sort_by(.value.release_date) | reverse | .[] | "- opencode/\(.key) (\(.value.release_date))"')
+    free=$(curl -fsSL --retry 3 https://models.dev/api.json | jq -r '.opencode.models | to_entries | map(select(.value.cost.input == 0 and .value.cost.output == 0 and .value.status != "deprecated")) | sort_by(.value.release_date) | reverse | .[] | "- opencode/\(.key) (\(.value.release_date))"') || free="The list could not be loaded from models.dev."
     message+=$'\n\nUpdate the action or set the `model` input. Free models that are available now:\n'"$free"$'\n\nSome of them train on your data. See https://opencode.ai/docs/zen'
   fi
-  [[ "$message" != "Free usage limit reached"* ]] || message="The free service refused the request. Either the usage limit is reached, or it does not accept this kind of request."
+  [[ "$message" != "Free usage limit reached"* ]] || message="The free service refused the request. Either the usage limit is reached, or it does not accept this kind of request. Change the prompt, or use your own key with \`api-key\` and \`model\`."
   fail "${message:-OpenCode stopped with status $status.}"
 fi
 
@@ -64,7 +67,7 @@ result=$(jq -rs 'map(select(.type == "text").part) | (last.messageID) as $id | m
 [ -n "$result" ] || fail "The model gave no answer."
 if [ "$JSON" = true ]; then
   # Models like to put JSON in a Markdown code block.
-  result=$(sed -E '/^```(json)?$/d' <<<"$result" | jq -ces 'if length == 1 then .[0] else error("not one value") end') || fail "The answer is not valid JSON."
+  result=$(sed -E '/^```(json)?$/d' <<<"$result" | jq -cs 'if length == 1 then .[0] else error("not one value") end') || fail "The answer is not valid JSON."
 fi
 printf '%s\n' "$result" >"$work/result.txt"
 output result "$result"

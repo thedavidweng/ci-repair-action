@@ -11,6 +11,7 @@ if [ "$1" = start ]; then
   git read-tree HEAD
   git add --all
   git write-tree >"$work/before"
+  git rev-parse HEAD >"$work/out/base"
   exit
 fi
 
@@ -23,6 +24,5 @@ git diff --cached --numstat --no-renames --diff-filter=A -z "$before" |
   done
 git diff --cached --binary "$before" >"$work/out/fix.patch"
 git diff --cached --stat "$before"
-git rev-parse HEAD >"$work/out/base"
 tail -c 3000 "$work/result.txt" >"$work/out/summary.txt"
 [ ! -s "$work/out/fix.patch" ] || echo "found=true" >>"$GITHUB_OUTPUT"

@@ -51,6 +51,16 @@ text a $'```json\n{"game": null}\n```' >"$EVENTS"
 run true "" || fail "JSON in a code block must succeed"
 grep -qx '{"game":null}' "$GITHUB_OUTPUT" || fail "the result must be plain JSON"
 
+for value in false null; do
+  text a "$value" >"$EVENTS"
+  run true "" || fail "$value is valid JSON"
+done
+
+! grep -q apiKey "$CALL" || fail "there must be no key by default"
+API_KEY=secret-key MODEL=acme/big run false "" || fail "an answer with a key must succeed"
+grep -qF '"providers":{"acme":{"settings":{"apiKey":"{env:API_KEY}"}}}' "$CALL" || fail "the key must belong to the provider of the model"
+! grep -q secret-key "$CALL" || fail "the key must not be in the settings or the arguments"
+
 echo '{"type":"error","error":{"message":"Model unavailable: m"}}' >"$EVENTS"
 ! run false "" || fail "an unavailable model must fail"
 grep -q "opencode/new-free" "$GITHUB_OUTPUT" || fail "the error must name the free models"

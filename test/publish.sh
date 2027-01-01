@@ -56,7 +56,7 @@ publish code plain.yml || fail "a valid patch must be published"
 grep -q newer <<<"$(git -C "$tmp/remote" show fix/ci-7:.github/workflows/plain.yml)" || fail "the branch must start at the newest commit"
 grep -q "workflow run plain.yml" "$CALLS" || fail "the verify workflow must start"
 
-grep -q "compare/trunk...fix/ci-7" "$tmp/runner/free-agent/report.md" || fail "the report must link to the comparison with the default branch"
+grep -q "compare/trunk...fix%2Fci-7" "$tmp/runner/free-agent/report.md" || fail "the report must link to the comparison with the default branch"
 
 publish code no-dispatch.yml || fail "a verify workflow that does not start must not stop the report"
 grep -q "issue create" "$CALLS" || fail "the report must be posted"

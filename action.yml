@@ -1,5 +1,5 @@
 name: Free Agent Action
-description: Give a free AI model a prompt and your repository. Get text, JSON or a patch. No API key.
+description: Give a free AI model a prompt and your repository. Get text, JSON or a patch. No API key needed.
 author: thedavidweng
 branding:
   icon: check-circle
@@ -22,8 +22,11 @@ inputs:
     description: The ID of a failed run. The logs of its failed jobs are added to the context.
     default: ""
   model:
-    description: An OpenCode model that works without a key.
+    description: An OpenCode model, as `provider/model`. The default is free and works without a key.
     default: opencode/deepseek-v4.1-flash-free
+  api-key:
+    description: Your key for the provider of `model`. With `edit`, the model can read it.
+    default: ""
   timeout-minutes:
     description: How long the model may work.
     default: "45"
@@ -76,6 +79,7 @@ runs:
         EDIT: ${{ inputs.edit }}
         FAILED_RUN: ${{ inputs.failed-run }}
         MODEL: ${{ inputs.model }}
+        API_KEY: ${{ inputs.api-key }}
         MINUTES: ${{ inputs.timeout-minutes }}
       run: bash "$RUNNER_TEMP/free-agent/scripts/run.sh"
 

@@ -10,7 +10,7 @@ on:
         type: string
         default: ${{ github.run_id }}
       model:
-        description: An OpenCode model that works without a key.
+        description: An OpenCode model, as `provider/model`. The default is free and works without a key.
         type: string
         default: opencode/deepseek-v4.1-flash-free
       prompt:
@@ -33,6 +33,10 @@ on:
         description: Also run in a private repository. The model's provider then sees private code.
         type: boolean
         default: false
+    secrets:
+      api-key:
+        description: Your key for the provider of `model`. The model can read it.
+        required: false
 
 permissions: {}
 
@@ -88,6 +92,7 @@ jobs:
           edit: true
           prompt: ${{ inputs.prompt }}
           model: ${{ inputs.model }}
+          api-key: ${{ secrets.api-key }}
 
   publish:
     name: Publish the fix
