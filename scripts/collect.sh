@@ -4,10 +4,12 @@ set -euo pipefail
 
 work="$RUNNER_TEMP/free-agent"
 
-branches=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/fix/ci-" --jq '.[].ref | select(test("^refs/heads/fix/ci-[0-9]+$"))')
-if [ -n "$branches" ]; then
-  echo "::error::$branches is waiting for review. Delete the branch to allow a new attempt."
-  exit 1
+if [ "$EDIT" = true ]; then
+  branches=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/fix/ci-" --jq '.[].ref | select(test("^refs/heads/fix/ci-[0-9]+$"))')
+  if [ -n "$branches" ]; then
+    echo "::error::$branches is waiting for review. Delete the branch to allow a new attempt."
+    exit 1
+  fi
 fi
 
 gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "failure") | "\(.id) \(.name)"' >"$work/jobs"

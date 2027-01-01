@@ -68,6 +68,7 @@ runs:
       env:
         GH_TOKEN: ${{ inputs.github-token }}
         RUN_ID: ${{ inputs.failed-run }}
+        EDIT: ${{ inputs.edit }}
       run: bash "$RUNNER_TEMP/free-agent/scripts/collect.sh"
 
     - name: Run the model
